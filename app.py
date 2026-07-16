@@ -66,6 +66,7 @@ class ImageCropApp:
         sb.config(command=self.listbox.yview)
         sb.pack(side='right', fill='y')
         self.listbox.pack(fill='both', expand=True)
+        self.listbox.bind('<<ListboxSelect>>', lambda _: self._update_preview())
         self.count_lbl = ttk.Label(lf, text="", foreground='gray', font=('', 8))
         self.count_lbl.pack(anchor='w', pady=(3, 0))
 
@@ -75,10 +76,10 @@ class ImageCropApp:
 
         self._build_settings(rf)
 
-        pf = ttk.LabelFrame(rf, text="미리보기 (첫 번째 이미지)", padding=4)
-        pf.pack(fill='both', expand=True, pady=(6, 0))
+        self.preview_frame = ttk.LabelFrame(rf, text="미리보기", padding=4)
+        self.preview_frame.pack(fill='both', expand=True, pady=(6, 0))
 
-        self.canvas = tk.Canvas(pf, bg='#d0d0d0')
+        self.canvas = tk.Canvas(self.preview_frame, bg='#d0d0d0')
         self.canvas.pack(fill='both', expand=True)
         self.canvas.bind('<Configure>', lambda _: self._update_preview())
 
@@ -160,6 +161,9 @@ class ImageCropApp:
         self.listbox.delete(0, 'end')
         for f in self.image_files:
             self.listbox.insert('end', f)
+        if self.image_files:
+            self.listbox.selection_set(0)
+            self.listbox.activate(0)
 
         n = len(self.image_files)
         self.count_lbl.config(text=f"총 {n}개 파일")
@@ -182,18 +186,26 @@ class ImageCropApp:
         self.canvas.delete('all')
         self.canvas.create_image(cw // 2, ch // 2, anchor='center', image=self.preview_photo)
 
+    def _selected_index(self) -> int:
+        sel = self.listbox.curselection()
+        return sel[0] if sel else 0
+
     def _update_preview(self):
         cw = max(self.canvas.winfo_width(), 1)
         ch = max(self.canvas.winfo_height(), 1)
         self.canvas.delete('all')
 
         if not self.image_files:
+            self.preview_frame.config(text="미리보기")
             self.canvas.create_text(cw // 2, ch // 2, fill='#888', font=('', 11),
                                     text="폴더를 선택하면 미리보기가 표시됩니다.")
             return
 
+        idx = self._selected_index()
+        name = self.image_files[idx]
+        self.preview_frame.config(text=f"미리보기 - {name}")
         v = self._vals()
-        path = os.path.join(self.folder_path, self.image_files[0])
+        path = os.path.join(self.folder_path, name)
         try:
             img = crop_image(path, v['top'], v['bottom'], v['left'], v['right'])
         except Exception:
